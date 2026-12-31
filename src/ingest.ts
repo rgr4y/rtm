@@ -75,13 +75,76 @@ function splitByHeadings(markdown: string): Section[] {
   return sections;
 }
 
+function walkMarkdownFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkMarkdownFiles(full));
+    } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+async function ingestLocalSource(
+  db: Database.Database,
+  source: SourceConfig,
+  opts: { verbose?: boolean }
+): Promise<{ filesProcessed: number; sectionsInserted: number }> {
+  const log = opts.verbose ? console.log : () => {};
+  const localPath = source.localPath!;
+
+  if (!fs.existsSync(localPath)) {
+    throw new Error(`Local path does not exist: ${localPath}`);
+  }
+
+  const mdFiles = walkMarkdownFiles(localPath);
+  log(`[${source.name}] Found ${mdFiles.length} markdown files in ${localPath}`);
+
+  const allSections: { file_path: string; heading: string; content: string; language: string }[] = [];
+  let filesProcessed = 0;
+
+  for (const filePath of mdFiles) {
+    const content = fs.readFileSync(filePath, "utf-8");
+    const relativePath = path.relative(localPath, filePath);
+    const sections = splitByHeadings(content);
+    for (const section of sections) {
+      allSections.push({
+        file_path: `${source.name}/${relativePath}`,
+        heading: section.heading,
+        content: section.content,
+        language: "en",
+      });
+    }
+    filesProcessed++;
+    log(`  [${filesProcessed}/${mdFiles.length}] ${relativePath} (${sections.length} sections)`);
+  }
+
+  const insertMany = db.transaction(
+    (sections: { file_path: string; heading: string; content: string; language: string }[]) => {
+      for (const s of sections) {
+        insertSection(db, s);
+      }
+    }
+  );
+  insertMany(allSections);
+
+  return { filesProcessed, sectionsInserted: allSections.length };
+}
+
 async function ingestSource(
   db: Database.Database,
   source: SourceConfig,
   opts: { allLangs?: boolean; verbose?: boolean }
 ): Promise<{ filesProcessed: number; sectionsInserted: number }> {
+  if (source.localPath) {
+    return ingestLocalSource(db, source, opts);
+  }
+
   const log = opts.verbose ? console.log : () => {};
-  const repo = source.repo;
+  const repo = source.repo!;
   const branch = source.branch ?? "main";
   const docsPrefix = source.docsPrefix ?? "docs/";
 

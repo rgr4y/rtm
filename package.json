@@ -1,15 +1,21 @@
 {
   "name": "readthemanual",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Read the Manual — fast local full-text search for any project's docs",
   "main": "dist/cli.js",
   "bin": {
+    "readthemanual": "dist/cli.js",
     "rtm": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "prepare": "npm run build"
   },
   "keywords": [],
   "author": "",

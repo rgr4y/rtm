@@ -12,9 +12,10 @@ const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 
 export interface SourceConfig {
   name: string;
-  repo: string;
+  repo?: string;
   branch?: string;
   docsPrefix?: string;
+  localPath?: string;
 }
 
 export interface Config {

@@ -9,6 +9,7 @@ import {
   addSource, removeSource, setLastSource, isGlobal,
 } from "./config";
 import path from "path";
+import fs from "fs";
 
 const config = loadConfig();
 const defaultDb = getDbPath(config);
@@ -18,7 +19,7 @@ const program = new Command();
 program
   .name("rtm")
   .description("Read the Manual — fast local full-text search for documentation")
-  .version("0.0.1");
+  .version("0.0.2");
 
 program
   .command("ingest")
@@ -158,14 +159,44 @@ program
   });
 
 program
-  .command("add <name> <repo>")
-  .description("Add a GitHub repo as a doc source (repo = owner/repo)")
-  .option("-b, --branch <branch>", "Branch to index", "main")
-  .option("-p, --prefix <prefix>", "Path prefix for docs in the repo", "docs/")
-  .action((name, repo, opts) => {
-    addSource({ name, repo, branch: opts.branch, docsPrefix: opts.prefix });
-    console.log(`Added source "${name}" → ${repo}@${opts.branch} (prefix: ${opts.prefix})`);
-    console.log(`Run \`rtm ingest -s ${name}\` to index it.`);
+  .command("add <name> <source>")
+  .description("Add a doc source: local path, or owner/repo for GitHub")
+  .option("-b, --branch <branch>", "Branch (GitHub sources only)", "main")
+  .option("-p, --prefix <prefix>", "Docs path prefix (GitHub sources only)", "docs/")
+  .action(async (name, source, opts) => {
+    // Strip optional git: prefix
+    const stripped = source.startsWith("git:") ? source.slice(4) : source;
+
+    // 1. Try local path first
+    const resolved = path.resolve(stripped);
+    if (fs.existsSync(resolved)) {
+      addSource({ name, localPath: resolved });
+      console.log(`Added local source "${name}" → ${resolved}`);
+      console.log(`Run \`rtm ingest -s ${name}\` to index it.`);
+      return;
+    }
+
+    // 2. Looks like owner/repo?
+    if (/^[\w.-]+\/[\w.-]+$/.test(stripped)) {
+      const repo = stripped;
+      const { createInterface } = await import("readline");
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await new Promise<string>((resolve) =>
+        rl.question(`Add GitHub source ${repo}@${opts.branch} (prefix: ${opts.prefix})? [y/N] `, resolve)
+      );
+      rl.close();
+      if (answer.trim().toLowerCase() !== "y") {
+        console.log("Aborted.");
+        return;
+      }
+      addSource({ name, repo, branch: opts.branch, docsPrefix: opts.prefix });
+      console.log(`Added source "${name}" → ${repo}@${opts.branch} (prefix: ${opts.prefix})`);
+      console.log(`Run \`rtm ingest -s ${name}\` to index it.`);
+      return;
+    }
+
+    console.error(`Cannot resolve "${source}" as a local path or a GitHub owner/repo.`);
+    process.exit(1);
   });
 
 program
@@ -207,7 +238,10 @@ program
     console.log(`Sources (${cfg.sources.length}):`);
     for (const s of cfg.sources) {
       const marker = s.name === getDefaultSource(cfg) ? " *" : "";
-      console.log(`  - ${s.name}: ${s.repo}@${s.branch ?? "main"} (prefix: ${s.docsPrefix ?? "docs/"})${marker}`);
+      const location = s.localPath
+        ? `local:${s.localPath}`
+        : `${s.repo}@${s.branch ?? "main"} (prefix: ${s.docsPrefix ?? "docs/"})`;
+      console.log(`  - ${s.name}: ${location}${marker}`);
     }
   });
 

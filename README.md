@@ -11,15 +11,23 @@ Documentation lives in repos. Searching it means context-switching to a browser,
 ## Install
 
 ```bash
-git clone https://github.com/rgr4y/rtm.git
-cd rtm
-npm install && npm run build
-npm link   # makes `rtm` available globally
+# Run it without installing globally
+npx readthemanual --help
+
+# Or install the short command globally
+npm install -g readthemanual
+rtm --help
 ```
 
 ## Quick start
 
 ```bash
+# Run directly from npm
+npx readthemanual add react facebook/react -p docs/
+npx readthemanual ingest -s react -v
+npx readthemanual "concurrent rendering"
+
+# Or use the global short alias after installing
 # Add a source (any public GitHub repo with markdown docs)
 rtm add react facebook/react -p docs/
 
