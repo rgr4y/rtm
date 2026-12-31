@@ -1,6 +1,6 @@
 {
   "name": "readthemanual",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Read the Manual — fast local full-text search for any project's docs",
   "main": "dist/cli.js",
   "bin": {
@@ -22,17 +22,25 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@hono/node-server": "^1.19.9",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/sdk": "^1.27.1",
-    "better-sqlite3": "^12.6.2",
+    "better-sqlite3": "^13",
     "commander": "^14.0.3",
     "hono": "^4.12.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
-    "@types/node": "^25.3.3",
+    "@types/node": "^26",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.27.2": true,
+    "fsevents@2.3.3": true,
+    "better-sqlite3@13.2.0": true
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
